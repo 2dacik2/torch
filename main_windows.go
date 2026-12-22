@@ -108,6 +108,25 @@ func totalMemoryMB() int {
 	return int(m.totalPhys >> 20)
 }
 
+// alive reports whether the process is still the one started at that time:
+// Windows gives the numbers of closed programs to new ones.
+func alive(pid int, started time.Time) bool {
+	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION|windows.SYNCHRONIZE, false, uint32(pid))
+	if err != nil {
+		return false
+	}
+	defer windows.CloseHandle(h)
+	var created, exited, kernel, user windows.Filetime
+	if err := windows.GetProcessTimes(h, &created, &exited, &kernel, &user); err != nil {
+		return false
+	}
+	if d := time.Unix(0, created.Nanoseconds()).Sub(started); d < -time.Minute || d > time.Minute {
+		return false
+	}
+	r, err := windows.WaitForSingleObject(h, 0)
+	return err == nil && r == uint32(windows.WAIT_TIMEOUT)
+}
+
 func blob(b []byte) *windows.DataBlob {
 	if len(b) == 0 {
 		return &windows.DataBlob{}

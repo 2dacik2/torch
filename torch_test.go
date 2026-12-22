@@ -551,3 +551,47 @@ func TestGraphicsWindowIsACrash(t *testing.T) {
 		t.Error("a normal exit looks like a crash")
 	}
 }
+
+func TestPlaytime(t *testing.T) {
+	t0 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	s := session{ID: "1.0", Seen: t0}
+	for i := 1; i <= 6; i++ {
+		s.count(t0.Add(time.Duration(i) * countEvery))
+	}
+	if s.Seconds != 60 {
+		t.Errorf("counted %d s in a minute", s.Seconds)
+	}
+	s.count(t0.Add(9 * time.Hour)) // the computer slept
+	if s.Seconds > 80 {
+		t.Errorf("counted sleep: %d s", s.Seconds)
+	}
+	p := playtime{Versions: map[string]played{"1.0": {Seconds: 100}}, Session: &s}
+	p.finish()
+	if p.Versions["1.0"].Seconds != 100+s.Seconds || p.Session != nil {
+		t.Errorf("%+v", p)
+	}
+}
+
+func TestPlaytimeAfterTorchWasClosed(t *testing.T) {
+	conf := t.TempDir()
+	seen := time.Now().Add(-time.Hour).Round(0)
+	b, _ := json.Marshal(playtime{Versions: map[string]played{"1.0": {Seconds: 5}}, Session: &session{ID: "1.0", PID: 1 << 30, Started: seen, Seconds: 60, Seen: seen}})
+	os.WriteFile(filepath.Join(conf, "playtime.json"), b, 0o600)
+	log := filepath.Join(conf, "instances", "1.0", outputLog)
+	os.MkdirAll(filepath.Dir(log), 0o755)
+	os.WriteFile(log, nil, 0o644)
+	os.Chtimes(log, seen.Add(30*time.Minute), seen.Add(30*time.Minute))
+	for range 2 { // the second start must not add it again
+		a, err := newApp(conf)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := a.playedNow()["1.0"].Seconds; got < 5+60+1799 || got > 5+60+1801 {
+			t.Errorf("played %d s", got)
+		}
+	}
+	os.WriteFile(filepath.Join(conf, "playtime.json"), []byte("{oops"), 0o600)
+	if a, err := newApp(conf); err != nil || len(a.playedNow()) != 0 {
+		t.Error("a damaged file stops Torch")
+	}
+}

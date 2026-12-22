@@ -39,6 +39,28 @@ function toast(text) {
 const date = v => new Date(v.releaseTime).toLocaleDateString('ru-RU', {day: 'numeric', month: 'long', year: 'numeric'});
 const mb = n => (n / 1048576).toLocaleString('ru-RU', {maximumFractionDigits: 0});
 
+function duration(seconds) {
+  const m = Math.floor(seconds / 60), h = Math.floor(m / 60);
+  return !m ? 'меньше минуты' : !h ? `${m} мин` : m % 60 ? `${h} ч ${m % 60} мин` : `${h} ч`;
+}
+const lastDay = p => new Date(p.last).toLocaleDateString('ru-RU', {day: 'numeric', month: 'long'});
+let playedKey = '';
+function renderPlayed() {
+  const all = Object.entries(state.played).filter(([, p]) => p.seconds > 0).sort((a, b) => b[1].seconds - a[1].seconds);
+  const key = JSON.stringify(all.map(([id, p]) => [id, duration(p.seconds), lastDay(p)]));
+  if (key === playedKey) return;
+  playedKey = key;
+  const total = all.reduce((n, [, p]) => n + p.seconds, 0);
+  $('playedBtn').hidden = !all.length;
+  $('playedBtn').textContent = `Всего в игре: ${duration(total)}`;
+  $('playedList').replaceChildren(...all.map(([id, p]) => {
+    const fill = el('div');
+    fill.style.width = p.seconds / all[0][1].seconds * 100 + '%';
+    return el('li', {}, el('div', {}, el('b', {textContent: id}), el('span', {textContent: duration(p.seconds)})),
+      el('div', {className: 'bar'}, fill), el('small', {textContent: `Последний раз ${lastDay(p)}`}));
+  }));
+}
+
 function renderFilters() {
   $('filters').replaceChildren(...Object.entries(filters).map(([k, name]) => {
     const b = button(name, '', () => { filter = k; renderFilters(); renderList(); });
@@ -91,7 +113,7 @@ function renderDetail() {
     const has = installed.has(v.id), running = state.running === v.id;
     const demo = !state.account, noDemo = demo && new Date(v.releaseTime) < demoSince;
     const tag = v.id === latest.release ? ', самая новая' : v.id === latest.snapshot ? ', самый новый снапшот' : '';
-    const kids = [el('h2', {textContent: v.id}), el('p', {className: 'meta', textContent: `${types[v.type] || v.type} от ${date(v)}${tag}`})];
+    const kids = [el('h2', {textContent: v.id}), el('p', {className: 'meta'}, `${types[v.type] || v.type} от ${date(v)}${tag}`, el('span', {id: 'playedHere'}))];
     if (mine) {
       kids.push(el('div', {},
         el('div', {className: 'stage'}, el('span', {textContent: job.stage}), el('span', {id: 'amount'})),
@@ -118,6 +140,8 @@ function renderDetail() {
     box.replaceChildren(...kids);
   }
   if (ramBuilt) showMemory();
+  const p = state.played[v.id];
+  if ($('playedHere')) $('playedHere').textContent = p?.seconds ? `Вы играли ${duration(p.seconds)}, последний раз ${lastDay(p)}` : '';
   if (mine) {
     $('fill').style.width = job.total ? Math.min(100, job.done / job.total * 100) + '%' : '0';
     $('amount').textContent = job.total ? `${mb(job.done)} из ${mb(job.total)} МБ` : '';
@@ -407,6 +431,7 @@ async function poll() {
   if (!ramBuilt && versions.length) buildRam();
   renderDetail();
   renderAccount();
+  renderPlayed();
   showUpdate();
   if (versions.length) showCrash();
 }
@@ -421,6 +446,8 @@ $('search').oninput = renderList;
 $('mem').oninput = changeMemory;
 $('saveSettings').onclick = saveSettings;
 $('settings').querySelector('form').onsubmit = e => { if (e.submitter?.id !== 'saveSettings' && document.activeElement.type === 'text') { e.preventDefault(); saveSettings(); } };
+$('playedBtn').onclick = () => $('played').showModal();
+$('playedClose').onclick = () => $('played').close();
 $('gameFolder').onclick = () => act('game-folder');
 $('crashClose').onclick = () => $('crash').close();
 $('crashReport').onclick = () => act('report');

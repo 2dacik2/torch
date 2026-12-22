@@ -122,3 +122,11 @@ main{background:var(--bg)}
 #crash .row{margin-top:22px}
 .icon{padding:7px;line-height:0;margin-left:auto}
 .icon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+#playedBtn{margin:8px 18px 14px;border-color:var(--line);font-size:13px;color:var(--dim)}
+#playedBtn:hover{background:var(--hover)}
+#playedList{list-style:none;margin:0 0 16px;padding:0;max-height:50vh;overflow-y:auto}
+#playedList li{padding:8px 0}
+#playedList div{display:flex;justify-content:space-between;gap:12px;font-variant-numeric:tabular-nums}
+#playedList .bar{display:block;height:6px;margin:6px 0 2px}
+#playedList small{color:var(--dim)}
+#playedHere{display:block}

@@ -21,6 +21,7 @@
   <input id="search" type="search" placeholder="Найти версию, например 1.12" aria-label="Найти версию" autocomplete="off" spellcheck="false">
   <div id="filters" role="group" aria-label="Тип версий"></div>
   <ul id="list" aria-label="Версии"></ul>
+  <button id="playedBtn" hidden></button>
 </aside>
 <main>
   <div id="top">
@@ -85,6 +86,12 @@
 </dialog>
 
 <dialog id="account"><div id="accountBody"></div></dialog>
+<dialog id="played" aria-labelledby="playedTitle">
+  <h2 id="playedTitle">Время в игре</h2>
+  <ul id="playedList"></ul>
+  <p class="hint">Считается только игра, запущенная прямо из Torch, без официального лаунчера.</p>
+  <button type="button" class="ghost" id="playedClose">Закрыть</button>
+</dialog>
 <dialog id="crash" aria-labelledby="crashTitle">
   <h2 id="crashTitle"></h2>
   <p id="crashWhy"></p>

@@ -9,6 +9,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"syscall"
+	"time"
 )
 
 // Outside Windows the launcher runs as a local page, mostly for development.
@@ -37,6 +39,11 @@ func osVersion() string                  { return "" }
 func totalMemoryMB() int                 { return 8192 }
 func protect(b []byte) ([]byte, error)   { return b, nil }
 func unprotect(b []byte) ([]byte, error) { return b, nil }
+
+func alive(pid int, started time.Time) bool {
+	p, err := os.FindProcess(pid)
+	return err == nil && p.Signal(syscall.Signal(0)) == nil
+}
 
 func openURL(u string) error {
 	if runtime.GOOS == "darwin" {

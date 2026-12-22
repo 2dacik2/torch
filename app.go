@@ -21,7 +21,10 @@ import (
 	"github.com/ncruces/zenity"
 )
 
-const appVersion = "1.6.0"
+// outputLog is what the game prints, kept in the version's folder.
+const outputLog = "torch-output.log"
+
+const appVersion = "1.7.0"
 
 //go:embed ui
 var uiFiles embed.FS
@@ -59,6 +62,7 @@ type app struct {
 	manErr   string
 	offline  bool
 	job      *job
+	playtime playtime
 	crash    *crash // the last one, until the game is started again
 	crashes  int
 	update   *release // in place, starts working after a restart
@@ -99,6 +103,7 @@ func newApp(root string) (*app, error) {
 			a.err, a.errSeq = "папка с версиями недоступна: "+d+". Подключите диск и перезапустите Torch или выберите другую папку в настройках", 1
 		}
 	}
+	a.loadPlaytime()
 	if b, err := os.ReadFile(filepath.Join(a.conf, "account.dat")); err == nil {
 		if b, err = unprotect(b); err == nil {
 			var acc account
@@ -301,7 +306,7 @@ func (a *app) setAccount(acc *account) error {
 
 func (a *app) launch(id string, args []string) error {
 	dir := a.store.gameDir(id)
-	logPath := filepath.Join(dir, "torch-output.log")
+	logPath := filepath.Join(dir, outputLog)
 	log, err := os.Create(logPath)
 	if err != nil {
 		return err
@@ -317,9 +322,14 @@ func (a *app) launch(id string, args []string) error {
 	a.mu.Lock()
 	mem := a.settings.MemoryMB
 	a.running, a.proc, a.crash = id, cmd.Process, nil
+	a.startSession(id, cmd.Process.Pid)
+	playing := a.playtime.Session
 	a.mu.Unlock()
 	go func() {
+		over := make(chan struct{})
+		go a.countSession(playing, over)
 		cmd.Wait()
+		close(over)
 		a.mu.Lock()
 		stopped := a.proc == nil
 		a.running, a.proc = "", nil
@@ -498,7 +508,7 @@ func (a *app) state() map[string]any {
 	s := map[string]any{
 		"running": a.running, "offline": a.offline, "loaded": a.man != nil, "listError": a.manErr,
 		"settings": a.settings, "maxMemory": clampMemory(1 << 30), "totalMemory": totalMemoryMB(), "error": a.err, "errorSeq": a.errSeq,
-		"version": appVersion, "root": a.store.root, "defaultRoot": a.conf, "hasData": hasData(a.store.root), "picture": a.pictureStamp(),
+		"version": appVersion, "root": a.store.root, "defaultRoot": a.conf, "hasData": hasData(a.store.root), "picture": a.pictureStamp(), "played": a.playedNow(),
 	}
 	if a.crash != nil {
 		s["crash"] = a.crash
