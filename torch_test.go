@@ -494,3 +494,60 @@ func TestLook(t *testing.T) {
 		t.Error("the look is forgotten after a restart")
 	}
 }
+
+func TestDiagnose(t *testing.T) {
+	half := clampMemory(4096)
+	for name, c := range map[string]struct {
+		ev     evidence
+		action string
+		memory int
+	}{
+		"heap":           {evidence{report: "Description: Unexpected error\n\njava.lang.OutOfMemoryError: Java heap space\n\tat a.b(X)"}, "memory", clampMemory(half + 2048)},
+		"no free memory": {evidence{log: "Error occurred during initialization of VM\nCould not reserve enough space for 4194304KB object heap"}, "memory", 2048},
+		"java says so":   {evidence{jvm: "# There is insufficient memory for the Java Runtime Environment to continue."}, "memory", 2048},
+		"driver crash":   {evidence{jvm: "# Problematic frame:\n# C  [ig9icd64.dll+0x1234]"}, "driver", 0},
+		"no opengl":      {evidence{report: "Description: Initializing game\n\njava.lang.IllegalStateException: GLFW error 65542: WGL: The driver does not appear to support OpenGL"}, "driver", 0},
+		"main class":     {evidence{log: "Error: Could not find or load main class net.minecraft.client.main.Main"}, "repair", 0},
+		"world":          {evidence{report: "Description: Ticking entity\n\njava.lang.NullPointerException: x"}, "folder", 0},
+		"disk":           {evidence{log: "java.io.IOException: No space left on device"}, "settings", 0},
+		"windows fault":  {evidence{exit: 0xC0000005}, "driver", 0},
+		"unknown":        {evidence{exit: 1}, "repair", 0},
+		// A report outweighs the harmless errors that every log has.
+		"report first": {evidence{report: "Description: Ticking entity\n\njava.lang.NullPointerException", log: "java.lang.UnsatisfiedLinkError: narrator"}, "folder", 0},
+	} {
+		got := diagnose(c.ev, "1.20.1", half)
+		if got.Action != c.action || got.Memory != c.memory || got.Title == "" || got.Why == "" || got.Fix == "" {
+			t.Errorf("%s: %+v", name, got)
+		}
+	}
+	got := diagnose(evidence{report: "Description: Ticking entity\n\njava.lang.NullPointerException: Cannot invoke\n\tat x"}, "1", half)
+	if got.Detail != "Ticking entity\njava.lang.NullPointerException: Cannot invoke" {
+		t.Errorf("detail %q", got.Detail)
+	}
+}
+
+func TestCollectIgnoresOldReports(t *testing.T) {
+	dir := t.TempDir()
+	os.Mkdir(filepath.Join(dir, "crash-reports"), 0o755)
+	old, fresh := filepath.Join(dir, "crash-reports", "a.txt"), filepath.Join(dir, "crash-reports", "b.txt")
+	os.WriteFile(old, []byte("old"), 0o644)
+	os.Chtimes(old, time.Now().Add(-time.Hour), time.Now().Add(-time.Hour))
+	if ev := collect(dir, "log", time.Now(), 1); ev.report != "" || ev.path != "log" {
+		t.Errorf("took an old report: %+v", ev)
+	}
+	os.WriteFile(fresh, []byte("new\n-- System Details --\nOutOfMemoryError"), 0o644)
+	if ev := collect(dir, "log", time.Now(), 1); ev.report != "new\n" || ev.path != fresh {
+		t.Errorf("%+v", ev)
+	}
+}
+
+func TestGraphicsWindowIsACrash(t *testing.T) {
+	log := `<log4j:Throwable><![CDATA[com.mojang.blaze3d.platform.Window$WindowInitFailed: No supported graphics backend was found.`
+	ev := evidence{log: log}
+	if c := diagnose(ev, "26.4.1", 4096); !ev.failed() || c.Action != "driver" || !strings.HasPrefix(c.Detail, "com.mojang.blaze3d") {
+		t.Errorf("%+v", c)
+	}
+	if (evidence{log: "Stopping!"}).failed() {
+		t.Error("a normal exit looks like a crash")
+	}
+}

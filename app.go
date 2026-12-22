@@ -21,7 +21,7 @@ import (
 	"github.com/ncruces/zenity"
 )
 
-const appVersion = "1.5.0"
+const appVersion = "1.6.0"
 
 //go:embed ui
 var uiFiles embed.FS
@@ -59,6 +59,8 @@ type app struct {
 	manErr   string
 	offline  bool
 	job      *job
+	crash    *crash // the last one, until the game is started again
+	crashes  int
 	update   *release // in place, starts working after a restart
 	running  string
 	proc     *os.Process
@@ -307,20 +309,27 @@ func (a *app) launch(id string, args []string) error {
 	defer log.Close()
 	cmd := exec.Command(args[0], args[1:]...)
 	cmd.Dir, cmd.Stdout, cmd.Stderr = dir, log, log
+	started := time.Now()
 	if err := cmd.Start(); err != nil {
-		return err
+		a.setCrash(brokenJava(id, err))
+		return nil
 	}
 	a.mu.Lock()
-	a.running, a.proc = id, cmd.Process
+	mem := a.settings.MemoryMB
+	a.running, a.proc, a.crash = id, cmd.Process, nil
 	a.mu.Unlock()
 	go func() {
-		err := cmd.Wait()
+		cmd.Wait()
 		a.mu.Lock()
 		stopped := a.proc == nil
 		a.running, a.proc = "", nil
 		a.mu.Unlock()
-		if err != nil && !stopped {
-			a.fail(errors.New("игра закрылась с ошибкой. Подробности в файле torch-output.log в папке версии"))
+		if stopped {
+			return
+		}
+		ev := collect(dir, logPath, started, cmd.ProcessState.ExitCode())
+		if ev.failed() {
+			a.setCrash(diagnose(ev, id, mem))
 		}
 	}()
 	return nil
@@ -416,6 +425,12 @@ func (a *app) action(name, id string, body request) error {
 		defer a.mu.Unlock()
 		a.settings.MemoryMB, a.settings.ClientID = clampMemory(body.MemoryMB), body.ClientID
 		return a.saveSettings()
+	case "game-folder":
+		return openFolder(a.files().root)
+	case "driver":
+		return openURL("https://aka.ms/mcdriver")
+	case "report":
+		return a.openReport()
 	case "look":
 		return a.setLook(body.Look)
 	case "picture-remove":
@@ -442,6 +457,8 @@ func (a *app) action(name, id string, body request) error {
 		return a.start(e, true, false)
 	case "play":
 		return a.start(e, false, true)
+	case "repair-play":
+		return a.start(e, true, true)
 	case "delete":
 		a.mu.Lock()
 		defer a.mu.Unlock()
@@ -482,6 +499,9 @@ func (a *app) state() map[string]any {
 		"running": a.running, "offline": a.offline, "loaded": a.man != nil, "listError": a.manErr,
 		"settings": a.settings, "maxMemory": clampMemory(1 << 30), "totalMemory": totalMemoryMB(), "error": a.err, "errorSeq": a.errSeq,
 		"version": appVersion, "root": a.store.root, "defaultRoot": a.conf, "hasData": hasData(a.store.root), "picture": a.pictureStamp(),
+	}
+	if a.crash != nil {
+		s["crash"] = a.crash
 	}
 	if a.update != nil {
 		s["update"] = map[string]string{"version": a.update.Version, "notes": a.update.Notes}

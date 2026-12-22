@@ -14,6 +14,9 @@
       <path fill="#ff8a1f" d="M2 3h4v4H2zM3 2h2v1H3z"/><path fill="#ffe08a" d="M3 4h2v3H3z"/>
     </svg>
     <h1>Torch</h1>
+    <button id="gameFolder" class="ghost icon" title="Открыть папку с игрой" aria-label="Открыть папку с игрой">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.500 5h4.700l2 2.500h8.300A1.500 1.500 0 0 1 21 9v9a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 18z"/></svg>
+    </button>
   </header>
   <input id="search" type="search" placeholder="Найти версию, например 1.12" aria-label="Найти версию" autocomplete="off" spellcheck="false">
   <div id="filters" role="group" aria-label="Тип версий"></div>
@@ -82,6 +85,16 @@
 </dialog>
 
 <dialog id="account"><div id="accountBody"></div></dialog>
+<dialog id="crash" aria-labelledby="crashTitle">
+  <h2 id="crashTitle"></h2>
+  <p id="crashWhy"></p>
+  <h3>Что сделать</h3>
+  <p id="crashFix"></p>
+  <details id="crashMore"><summary>Текст ошибки</summary><pre id="crashDetail"></pre></details>
+  <div class="row"><button type="button" class="primary" id="crashAct"></button>
+    <button type="button" class="ghost" id="crashReport">Открыть отчёт</button>
+    <button type="button" class="ghost" id="crashClose">Закрыть</button></div>
+</dialog>
 <dialog id="confirm">
   <form method="dialog"><h2>Удалить <span id="delName"></span>?</h2>
     <p>Файлы версии удалятся. Миры и настройки останутся в папке версии.</p>

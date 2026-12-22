@@ -219,6 +219,37 @@ function showUpdate() {
   $('restart').disabled = !!state.job || !!state.running;
 }
 let checking = false, checked = '';
+let shownCrash = 0;
+function showCrash() {
+  const c = state.crash;
+  if (!c || c.seq === shownCrash) return;
+  shownCrash = c.seq;
+  const again = () => act('play', {id: c.id});
+  const [label, run] = {
+    memory: [`Поставить ${gb(c.memory || 0)} и играть`, async () => {
+      if (!await act('settings', {memoryMB: c.memory, clientId: state.settings.clientId})) return;
+      $('mem').value = state.settings.memoryMB;
+      showMemory();
+      again();
+    }],
+    repair: ['Исправить и играть', () => act('repair-play', {id: c.id})],
+    driver: ['Как обновить драйвер', () => act('driver')],
+    folder: ['Открыть папку версии', () => act('folder', {id: c.id})],
+    settings: ['Открыть настройки', openSettings],
+    retry: ['Попробовать ещё раз', again],
+  }[c.action];
+  $('crashTitle').textContent = c.title;
+  $('crashWhy').textContent = c.why;
+  $('crashFix').textContent = c.fix;
+  $('crashDetail').textContent = c.detail;
+  $('crashMore').hidden = !c.detail;
+  $('crashMore').open = false;
+  $('crashAct').textContent = label;
+  $('crashAct').onclick = () => { $('crash').close(); select(c.id); run(); };
+  for (const d of document.querySelectorAll('dialog[open]')) d.close();
+  $('crash').showModal();
+}
+
 // Themes: name and the colour of buttons when no own one is chosen.
 const themes = {coal: ['Уголь', '#ff9a2e'], light: ['Светлая', '#e07a10'], forest: ['Лес', '#6fc45a'], nether: ['Незер', '#ff6a45'], end: ['Край', '#b88cff']};
 const accents = {'#ff9a2e': 'Факел', '#f2c94c': 'Золото', '#6fc45a': 'Изумруд', '#4cc3e0': 'Алмаз', '#5b8def': 'Лазурит', '#b88cff': 'Аметист', '#ef5b5b': 'Редстоун'};
@@ -377,6 +408,7 @@ async function poll() {
   renderDetail();
   renderAccount();
   showUpdate();
+  if (versions.length) showCrash();
 }
 let stopped = false;
 async function loop() {
@@ -389,6 +421,9 @@ $('search').oninput = renderList;
 $('mem').oninput = changeMemory;
 $('saveSettings').onclick = saveSettings;
 $('settings').querySelector('form').onsubmit = e => { if (e.submitter?.id !== 'saveSettings' && document.activeElement.type === 'text') { e.preventDefault(); saveSettings(); } };
+$('gameFolder').onclick = () => act('game-folder');
+$('crashClose').onclick = () => $('crash').close();
+$('crashReport').onclick = () => act('report');
 $('lookBtn').onclick = () => { lookError(''); $('look').showModal(); };
 $('closeLook').onclick = () => $('look').close();
 $('resetLook').onclick = resetLook;
