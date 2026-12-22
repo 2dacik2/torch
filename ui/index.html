@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Torch</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside>
+  <header>
+    <svg class="logo" viewBox="0 0 8 16" shape-rendering="crispEdges" aria-hidden="true">
+      <path fill="#7a5230" d="M3 7h2v9H3z"/><path fill="#5a3a20" d="M4 7h1v9H4z"/>
+      <path fill="#ff8a1f" d="M2 3h4v4H2zM3 2h2v1H3z"/><path fill="#ffe08a" d="M3 4h2v3H3z"/>
+    </svg>
+    <h1>Torch</h1>
+  </header>
+  <input id="search" type="search" placeholder="Найти версию, например 1.12" aria-label="Найти версию" autocomplete="off" spellcheck="false">
+  <div id="filters" role="group" aria-label="Тип версий"></div>
+  <ul id="list" aria-label="Версии"></ul>
+</aside>
+<main>
+  <div id="top">
+    <span id="offline" hidden>Нет связи, показан сохранённый список</span>
+    <button id="accountBtn" class="ghost"></button>
+    <button id="lookBtn" class="ghost">Оформление</button>
+    <button id="settingsBtn" class="ghost">Настройки</button>
+  </div>
+  <div id="update" role="status" hidden>
+    <div><b></b><span></span></div>
+    <button class="primary" id="restart">Перезапустить</button>
+  </div>
+  <div id="page">
+    <section id="detail"></section>
+    <section id="ram" aria-labelledby="ramTitle" hidden>
+      <div class="ramHead"><h3 id="ramTitle">Оперативная память</h3><output id="memOut" for="mem"></output></div>
+      <div id="presets" role="group" aria-label="Готовые значения"></div>
+      <input id="mem" type="range" min="1024" step="512" aria-label="Память для игры">
+      <p id="memHint"></p>
+    </section>
+  </div>
+  <div id="toast" role="alert" hidden><p></p><button class="ghost" id="toastClose">Закрыть</button></div>
+</main>
+
+<dialog id="settings">
+  <form method="dialog">
+    <h2>Настройки</h2>
+    <label for="dataDir">Папка для версий и миров</label>
+    <div class="pick"><input id="dataDir" type="text" autocomplete="off" spellcheck="false">
+      <button type="button" class="ghost" id="pickDir">Выбрать</button></div>
+    <div id="dirMore" hidden>
+      <label class="check" id="moveRow"><input id="moveData" type="checkbox" checked> Перенести туда уже скачанные версии и миры</label>
+      <p class="hint" id="moveHint">Без переноса они останутся в старой папке, и в Torch их не будет видно.</p>
+    </div>
+    <button type="button" class="link" id="defaultDir">Вернуть обычную папку</button>
+    <label>Client ID для входа через Microsoft
+      <input id="clientId" type="text" placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off" spellcheck="false"></label>
+    <p class="hint">Нужен, чтобы входить в аккаунт прямо здесь. Его бесплатно создают на portal.azure.com, а потом Mojang одобряет его по заявке на aka.ms/mce-reviewappid.</p>
+    <p class="about"><span id="about"></span><button type="button" class="link" id="checkUpdate">Проверить обновления</button></p>
+    <p class="formError" id="settingsError" hidden></p>
+    <div class="row"><button type="button" id="saveSettings" class="primary">Сохранить</button><button class="ghost">Отмена</button></div>
+  </form>
+</dialog>
+
+<dialog id="look" aria-labelledby="lookTitle">
+  <h2 id="lookTitle">Оформление</h2>
+  <h3>Тема</h3>
+  <div id="themes" role="group" aria-label="Тема"></div>
+  <h3>Цвет кнопок</h3>
+  <div id="accents" role="group" aria-label="Цвет кнопок"></div>
+  <h3>Фон</h3>
+  <div class="row">
+    <button type="button" class="ghost" id="pickPicture">Выбрать картинку</button>
+    <button type="button" class="ghost" id="removePicture">Убрать</button>
+    <input id="picture" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" hidden>
+  </div>
+  <label id="dimRow">Приглушить картинку: <output id="dimOut" for="dim"></output>
+    <input id="dim" type="range" min="0" max="90" step="5"></label>
+  <p class="formError" id="lookError" role="alert" hidden></p>
+  <div class="row end"><button type="button" class="primary" id="closeLook">Готово</button>
+    <button type="button" class="ghost" id="resetLook">Вернуть как было вначале</button></div>
+</dialog>
+
+<dialog id="account"><div id="accountBody"></div></dialog>
+<dialog id="confirm">
+  <form method="dialog"><h2>Удалить <span id="delName"></span>?</h2>
+    <p>Файлы версии удалятся. Миры и настройки останутся в папке версии.</p>
+    <div class="row"><button value="yes" class="danger">Удалить</button><button value="no" class="ghost">Отмена</button></div>
+  </form>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>

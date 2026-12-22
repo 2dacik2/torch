@@ -1,0 +1,29 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: The tag matches the program
+        run: |
+          grep -qF "appVersion = \"${TAG#v}\"" app.go
+          grep -qF "\"FileVersion\": \"${TAG#v}\"" winres/winres.json
+      - run: go test .
+      - name: Build
+        run: |
+          go run github.com/tc-hib/go-winres@v0.3.3 make --arch amd64
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -H windowsgui" -o Torch.exe .
+          python3 tools/release.py Torch.exe "${TAG#v}" "$(cat NEWS.md)" out
+      - name: Publish
+        run: gh release create "$TAG" out/Torch.exe out/latest.json --title "Torch ${TAG#v}" --notes-file NEWS.md --verify-tag
